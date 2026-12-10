@@ -1,0 +1,51 @@
+# Dependencies
+FROM node:24-alpine3.24 AS deps
+
+WORKDIR /usr/src/app
+COPY package*.json ./
+COPY package-lock.json ./
+
+RUN npm install
+
+
+# Builder
+FROM node:24-alpine3.24 AS builder
+
+ARG ORDERS_DATABASE_URL
+ENV DATABASE_URL=$ORDERS_DATABASE_URL
+
+WORKDIR /usr/src/app
+
+# Copy dependencies from deps stage
+COPY --from=deps /usr/src/app/node_modules ./node_modules
+
+# Copy source code
+COPY . .
+
+RUN npx prisma migrate deploy
+RUN npx prisma generate
+
+# RUN npm run test
+RUN npm run build
+# Clean only production dependencies
+RUN npm ci -f --omit=dev && npm cache clean --force
+# RUN npm ci -f --only=production && npm cache clean --force 
+#--only=production is deprecated, use --omit=dev instead
+
+
+# Create final image
+FROM node:24-alpine3.24 AS prod
+
+WORKDIR /usr/src/app
+
+COPY --from=builder /usr/src/app/node_modules ./node_modules
+# Copy the folder dist
+COPY --from=builder /usr/src/app/dist ./dist
+COPY --from=builder /usr/src/app/src/generated ./src/generated
+
+ENV NODE_ENV=production
+USER node
+
+EXPOSE 3000
+
+CMD ["node", "dist/main.js"]
