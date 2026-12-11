@@ -1,20 +1,20 @@
 steps:
   - name: 'gcr.io/cloud-builders/docker'
+    entrypoint: 'bash'
     args:
-      [
-        'build',
-        '-t',
-        'southamerica-east1-docker.pkg.dev/store-microservice-nest/container-images/orders-ms-prod',
-        '-f',
-        'dockerfile.prod',
-        '--platform=linux/amd64',
-        '.',
-      ]
+      - -c
+      - |
+        docker build -t southamerica-east1-docker.pkg.dev/store-microservice-nest/container-images/orders-ms-prod -f dockerfile.prod --platform=linux/amd64 --build-arg NEON_ORDERS_DATABASE_URL_POOLED=$$DATABASE_URL .
+    secretEnv: ['DATABASE_URL']
+
   - name: 'gcr.io/cloud-builders/docker'
     args:
       [
         'push',
         'southamerica-east1-docker.pkg.dev/store-microservice-nest/container-images/orders-ms-prod',
       ]
-options:
-  logging: CLOUD_LOGGING_ONLY
+
+availableSecrets:
+  secretManager:
+    - versionName: projects/9792420254/secrets/NEON_ORDERS_DATABASE_URL_POOLED/versions/1
+      env: 'DATABASE_URL'
